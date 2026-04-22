@@ -1,1 +1,2 @@
 keyboard>=0.13.5
+uiautomation>=2.0.29

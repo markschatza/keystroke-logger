@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "keystroke-logger"
+version = "0.1.0"
+description = "A simple CLI tool that captures all keystrokes and logs them with timestamps."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "keyboard>=0.13.5",
+    "uiautomation>=2.0.29",
+]
+
+[project.scripts]
+keystroke-logger = "logger:main"
+
+[tool.setuptools]
+py-modules = ["logger"]
