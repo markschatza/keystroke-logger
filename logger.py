@@ -590,6 +590,8 @@ class FocusContext:
     is_password: bool
     ancestor_path: tuple[str, ...]
     runtime_id: tuple[int, ...]
+    terminal_shell: str = ""
+    terminal_cwd: str = ""
 
     @property
     def signature(self) -> tuple[str, str, tuple[int, ...], str]:
@@ -624,6 +626,10 @@ def format_focus_context(context: Optional[FocusContext]) -> str:
     top_level = context.top_level_name or context.window_title
     if top_level:
         parts.append(f'top="{preview_text(quote_log_value(top_level), 48)}"')
+    if context.terminal_shell:
+        parts.append(f'shell="{preview_text(quote_log_value(context.terminal_shell), 24)}"')
+    if context.terminal_cwd:
+        parts.append(f'cwd="{preview_text(quote_log_value(context.terminal_cwd), 72)}"')
     return " ".join(parts)
 
 
@@ -831,6 +837,35 @@ def _extract_terminal_context(visible_text: str) -> tuple[str, str]:
     nearby_candidates.reverse()
     nearby_text = " | ".join(nearby_candidates)
     return current_line, nearby_text
+
+
+def _extract_terminal_metadata(current_line: str, nearby_text: str = "") -> tuple[str, str]:
+    shell = ""
+    cwd = ""
+    line = sanitize_log_field(current_line or "")
+
+    powershell_match = re.match(r"^PS\s+([A-Za-z]:\\.+?)>$", line)
+    if powershell_match:
+        return "powershell", powershell_match.group(1)
+
+    posix_line = line
+    venv_match = re.match(r"^\(([^)]+)\)\s*(.+)$", line)
+    if venv_match:
+        posix_line = venv_match.group(2)
+
+    posix_match = re.match(r"^[^\s@]+@[^\s:]+:(.+?)[#$]$", posix_line)
+    if posix_match:
+        shell = "posix_shell"
+        cwd = posix_match.group(1).strip()
+        return shell, cwd
+
+    nearby_haystack = " ".join(part for part in (line, nearby_text) if part).lower()
+    if any(token in nearby_haystack for token in ("ubuntu", "wsl", "/mnt/", "/home/", "bash", "zsh", "fish")):
+        shell = "posix_shell"
+    elif any(token in nearby_haystack for token in ("powershell", "pwsh", "windows powershell")):
+        shell = "powershell"
+
+    return shell, cwd
 
 
 def _contains_terminal_secret_prompt(*parts: str) -> bool:
@@ -1068,6 +1103,9 @@ class UIAutomationContextProvider:
                     control_value = terminal_current
                 if terminal_nearby:
                     nearby_text = terminal_nearby
+                terminal_shell, terminal_cwd = _extract_terminal_metadata(control_value or control_name, nearby_text)
+            else:
+                terminal_shell, terminal_cwd = "", ""
 
             context = FocusContext(
                 app_name=app_name,
@@ -1081,6 +1119,8 @@ class UIAutomationContextProvider:
                 is_password=_extract_is_password(control),
                 ancestor_path=tuple(ancestor_path),
                 runtime_id=runtime_id,
+                terminal_shell=terminal_shell,
+                terminal_cwd=terminal_cwd,
             )
         except Exception:
             return None

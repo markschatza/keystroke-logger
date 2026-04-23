@@ -16,6 +16,7 @@ from logger import (
     UIAutomationContextProvider,
     _contains_terminal_secret_prompt,
     _extract_terminal_context,
+    _extract_terminal_metadata,
     _is_terminal_like,
     _select_focus_text_candidates,
     configure_heuristics,
@@ -416,6 +417,18 @@ class LoggerTests(unittest.TestCase):
         self.assertIn("Hermes summary: updated parser.py and logger.py", nearby_text)
         self.assertIn("Tests: 22 passed", nearby_text)
 
+    def test_extract_terminal_metadata_reads_posix_cwd(self):
+        shell, cwd = _extract_terminal_metadata("marks@Gamebook:/mnt/c/git/keystroke-logger$")
+
+        self.assertEqual(shell, "posix_shell")
+        self.assertEqual(cwd, "/mnt/c/git/keystroke-logger")
+
+    def test_extract_terminal_metadata_reads_powershell_cwd(self):
+        shell, cwd = _extract_terminal_metadata(r"PS C:\git\keystroke-parser>")
+
+        self.assertEqual(shell, "powershell")
+        self.assertEqual(cwd, r"C:\git\keystroke-parser")
+
     def test_extract_terminal_context_without_prompt_uses_latest_line(self):
         visible_text = """
         running tests...
@@ -543,6 +556,28 @@ class LoggerTests(unittest.TestCase):
         self.assertIn("TYPE_REDACTED", writer.lines[0])
         self.assertRegex(writer.lines[0], r"reason=(password_assignment|openai_key)")
         self.assertIn("[REDACTED_SECRET]", writer.lines[0])
+
+    def test_format_focus_context_includes_terminal_metadata(self):
+        context = FocusContext(
+            app_name="WindowsTerminal",
+            window_title="Ubuntu",
+            top_level_name="Ubuntu",
+            control_type="text",
+            control_name="Ubuntu",
+            control_value="marks@Gamebook:/mnt/c/git/keystroke-logger$",
+            nearby_text="Hermes summary: updated parser.py",
+            class_name="TermControl",
+            is_password=False,
+            ancestor_path=("pane:DesktopWindowXamlSource", "window:Ubuntu"),
+            runtime_id=(1,),
+            terminal_shell="posix_shell",
+            terminal_cwd="/mnt/c/git/keystroke-logger",
+        )
+
+        formatted = format_focus_context(context)
+
+        self.assertIn('shell="posix_shell"', formatted)
+        self.assertIn('cwd="/mnt/c/git/keystroke-logger"', formatted)
 
 
 if __name__ == "__main__":
