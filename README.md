@@ -34,6 +34,22 @@ uv run keystroke-logger --heuristics-config C:\path\to\heuristics.json
 uv run python logger.py
 ```
 
+## Autostart
+
+The Windows login launcher lives at:
+
+```text
+scripts/start-keystroke-logger.ps1
+```
+
+It starts `logger.py` from the repo's `.venv`, writes startup stdout/stderr under `logs/`, and exits immediately if the logger is already running. On this machine, autostart is enabled with this per-user Startup folder shortcut:
+
+```text
+C:\Users\marks\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\Keystroke Logger.lnk
+```
+
+Delete that shortcut to disable login autostart.
+
 The logger will:
 1. Start capturing typed bursts, clicks, scrolls, and paste events immediately
 2. Attach the foreground app/window to each event
